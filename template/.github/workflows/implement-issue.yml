@@ -5,9 +5,11 @@
 # and approve pull requests" (`just setup-github` turns it on, with the two labels), it uses
 # the Claude subscription token, and the model only ever runs the commands named below.
 #
-# It starts only when someone with write access applies the ready-to-implement label. To
-# have a maintainer's own new issues worked on automatically, set the repository variable
-# AGENT_AUTO to true; it is off. Add the no-agent label to keep the agent off an issue.
+# A new issue by an owner, member or collaborator is assessed (a model says whether it is
+# real) and stops there. A fix is attempted when someone with write access applies the
+# ready-to-implement label. Set the repository variable AGENT_AUTO to 'true' to go straight
+# to the fix, or to 'off' to stop the automatic assessment. The no-agent label keeps the
+# agent off an issue.
 #
 # The jobs, the guard and what each job may touch are in that shared workflow, so this file
 # changes only for this project's own settings. To hold a fixed version instead of @v1, call
