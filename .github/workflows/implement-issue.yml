@@ -1,0 +1,75 @@
+# Assesses a new issue and, when a maintainer asks, fixes it as a pull request, ready for
+# review, by the shared workflow of menil/issue-and-pr-agent-actions (called by @v1, the
+# latest 1.x release). Read "Issue implementation" in that repository's README first. It
+# needs the repository setting "Allow GitHub Actions to create and approve pull requests",
+# it uses the Claude subscription token, and the model only ever runs the commands below.
+#
+# This is the template's own copy. The one that new projects get is
+# template/.github/workflows/implement-issue.yml, which this file does not replace.
+#
+# A new issue by an owner, member or collaborator is assessed (a model says whether it is
+# real) and stops there. A fix is attempted when someone with write access applies the
+# ready-to-implement label. Set the repository variable AGENT_AUTO to 'true' to go straight
+# to the fix, or to 'off' to stop the automatic assessment. The no-agent label keeps the
+# agent off an issue.
+#
+# Most of this repository is Copier template files and workflows, and the agent may not
+# change anything under .github/ or .claude/, so many issues will end needs-human.
+# The checks on a pull request the agent opens wait for someone to click "Approve and run".
+name: Implement issue
+
+on:
+  issues:
+    types: [opened, labeled]
+
+# Nothing by default; the one job below asks for what the jobs it calls need between them.
+permissions: {}
+
+# One run per issue, queued and never cancelled halfway.
+concurrency:
+  group: implement-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  implement:
+    # The most the called jobs need between them. Each of them asks for less, and none asks
+    # for `workflows`.
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: menil/issue-and-pr-agent-actions/.github/workflows/implement.yml@v1
+    with:
+      # Repository variables, both optional. AGENT_AUTO: unset only assesses new trusted
+      # issues, 'true' also fixes them, 'off' does neither. AGENT_DAILY_CAP: the most
+      # assessments in 24 hours; unset means 5 and 0 pauses everything.
+      agent_auto: ${{ vars.AGENT_AUTO }}
+      daily_cap: ${{ vars.AGENT_DAILY_CAP }}
+      # The tools come from shell.nix, which pins nixpkgs itself.
+      install_nix: true
+      assess_command_tools: "Bash(nix-shell --run 'just validate')"
+      # `just format` is left out on purpose: it rewrites .claude/settings.json.
+      fix_command_tools: "Bash(nix-shell --run 'just validate'),Bash(nix-shell --run 'just lint'),Bash(nix-shell --run 'just test-template'),Bash(nix-shell --run 'just test-setup-github'),Bash(nix-shell --run 'just check-agent-ignore-sync')"
+      repository_notes: |
+        This is the Copier template that new projects are generated from. What new projects
+        get is in template/, the scaffolding scripts are in scripts/, and the checks are
+        the recipes in the Justfile (test-template renders the template and runs the
+        generated project's own checks). Run the checks with
+        `nix-shell --run 'just validate'`, exactly like that. Several files at the root
+        are symlinks into template/, and two things must stay equal to their copy there:
+        the nixpkgs pin and .github/workflows/validate.yml. You cannot change anything
+        under .github/ or .claude/, so say so when an issue needs it.
+      fix_repository_notes: |
+        This is the Copier template that new projects are generated from. What new projects
+        get is in template/, the scaffolding scripts are in scripts/, and the checks are
+        the recipes in the Justfile (test-template renders the template and runs the
+        generated project's own checks). Check a change with
+        `nix-shell --run 'just validate'`, exactly like that. Several files at the root
+        are symlinks into template/, so edit the file in template/. The nixpkgs pin in
+        shell.nix and template/shell.nix.jinja must stay equal. A change here reaches every
+        project generated afterwards, so keep it small and say what it changes for them.
+        You cannot change anything under .github/ or .claude/, so say so when an issue
+        needs it, and add a check next to the existing ones for any behaviour you change.
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
