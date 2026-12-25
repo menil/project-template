@@ -1,7 +1,14 @@
 version: 2
 updates:
+  # Dependabot's github-actions fetcher only maps "/" to .github/workflows/; any
+  # other path scans that directory itself, so the template copy must point at
+  # /template/.github/workflows. Keeping both under `directories:` in one entry
+  # groups shared action bumps into a single PR so root and template validate.yml
+  # never drift apart.
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/template/.github/workflows"
     schedule:
       interval: "weekly"
     commit-message:
@@ -9,19 +16,5 @@ updates:
       include: "scope"
     groups:
       github-actions:
-        patterns:
-          - "*"
-
-  # The template's own workflows live under template/, which the "/" entry
-  # above does not scan, so they would otherwise never get bumped.
-  - package-ecosystem: "github-actions"
-    directory: "/template"
-    schedule:
-      interval: "weekly"
-    commit-message:
-      prefix: "ci"
-      include: "scope"
-    groups:
-      template-github-actions:
         patterns:
           - "*"
