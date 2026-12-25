@@ -65,6 +65,17 @@ test-template:
     # so assert they have not drifted apart.
     diff -u .github/workflows/validate.yml template/.github/workflows/validate.yml
 
+    # Dependabot's github-actions fetcher only maps "/" to .github/workflows/;
+    # non-root paths scan the named directory itself, and separate update
+    # entries open separate PRs that would each fail the validate.yml diff above.
+    grep -qF '"/"' .github/dependabot.yml
+    grep -qF '"/template/.github/workflows"' .github/dependabot.yml
+    directories_count=$(grep -cE '^[[:space:]]*(-[[:space:]]*)?directories:' .github/dependabot.yml || true)
+    if [[ "$directories_count" -ne 1 ]] || grep -qE '^[[:space:]]*(-[[:space:]]*)?directory:' .github/dependabot.yml; then
+      echo "error: .github/dependabot.yml must use a single 'directories:' list (and no 'directory:' entries) so root and template workflows bump in one PR" >&2
+      exit 1
+    fi
+
     # Same for the nixpkgs pin, which lives in two shell files: a bump must
     # update both, and an empty match means the pattern no longer finds a pin.
     pin_pattern='archive/[0-9a-f]{40}\.tar\.gz|sha256 = "[^"]+"'
